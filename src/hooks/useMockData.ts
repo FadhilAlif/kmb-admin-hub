@@ -151,6 +151,139 @@ export function useDashboardStats() {
   });
 }
 
+// ---- Chart Data Hooks ----
+
+export function useMonthlyRevenue() {
+  return useQuery({
+    queryKey: ["monthly-revenue"],
+    queryFn: () => {
+      const monthMap: Record<string, number> = {};
+      const verifiedPayments = payments.filter((p) => p.status === "verified");
+      verifiedPayments.forEach((p) => {
+        const month = p.created_at.slice(0, 7); // "YYYY-MM"
+        monthMap[month] = (monthMap[month] || 0) + p.amount;
+      });
+      // Last 6 months
+      const months: { month: string; total: number }[] = [];
+      const now = new Date(2026, 1, 28); // current date
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        const labels = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+        months.push({ month: labels[d.getMonth()], total: monthMap[key] || 0 });
+      }
+      return delay(months);
+    },
+  });
+}
+
+export function useBookingsByPackage() {
+  return useQuery({
+    queryKey: ["bookings-by-package"],
+    queryFn: () => {
+      const counts: Record<string, number> = {};
+      bookings.forEach((b) => {
+        const pkg = packages.find((p) => p.id === b.package_id);
+        const name = pkg?.name || "Lainnya";
+        counts[name] = (counts[name] || 0) + 1;
+      });
+      return delay(Object.entries(counts).map(([name, value]) => ({ name, value })));
+    },
+  });
+}
+
+export function useBookingStatusDistribution() {
+  return useQuery({
+    queryKey: ["booking-status-dist"],
+    queryFn: () => {
+      const statusLabels: Record<string, string> = {
+        pending_verification: "Pending",
+        active: "Aktif",
+        completed: "Selesai",
+        rejected: "Ditolak",
+      };
+      const counts: Record<string, number> = {};
+      bookings.forEach((b) => {
+        const label = statusLabels[b.status] || b.status;
+        counts[label] = (counts[label] || 0) + 1;
+      });
+      return delay(Object.entries(counts).map(([name, value]) => ({ name, value })));
+    },
+  });
+}
+
+export function useWeeklySessionStats() {
+  return useQuery({
+    queryKey: ["weekly-session-stats"],
+    queryFn: () => {
+      // Last 4 weeks
+      const weeks: { week: string; completed: number; scheduled: number; canceled: number }[] = [];
+      const now = new Date(2026, 1, 28);
+      for (let i = 3; i >= 0; i--) {
+        const weekStart = new Date(now);
+        weekStart.setDate(now.getDate() - (i * 7 + now.getDay()));
+        const weekEnd = new Date(weekStart);
+        weekEnd.setDate(weekStart.getDate() + 6);
+        const label = `${weekStart.getDate()}/${weekStart.getMonth() + 1}`;
+        const inWeek = sessions.filter((s) => {
+          const d = new Date(s.start_time);
+          return d >= weekStart && d <= weekEnd;
+        });
+        weeks.push({
+          week: label,
+          completed: inWeek.filter((s) => s.status === "completed").length,
+          scheduled: inWeek.filter((s) => s.status === "scheduled").length,
+          canceled: inWeek.filter((s) => s.status === "canceled").length,
+        });
+      }
+      return delay(weeks);
+    },
+  });
+}
+
+export function useStudentGrowth() {
+  return useQuery({
+    queryKey: ["student-growth"],
+    queryFn: () => {
+      const monthMap: Record<string, number> = {};
+      students.forEach((s) => {
+        const month = s.created_at.slice(0, 7);
+        monthMap[month] = (monthMap[month] || 0) + 1;
+      });
+      const months: { month: string; count: number }[] = [];
+      const now = new Date(2026, 1, 28);
+      const labels = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+        months.push({ month: labels[d.getMonth()], count: monthMap[key] || 0 });
+      }
+      return delay(months);
+    },
+  });
+}
+
+export function useCarTypeDistribution() {
+  return useQuery({
+    queryKey: ["car-type-dist"],
+    queryFn: () => {
+      const labels: Record<string, string> = {
+        mobil_kursus: "Mobil Kursus",
+        mobil_sendiri: "Mobil Sendiri",
+      };
+      const counts: Record<string, number> = {};
+      bookings.forEach((b) => {
+        const pkg = packages.find((p) => p.id === b.package_id);
+        if (pkg) {
+          const label = labels[pkg.car_type] || pkg.car_type;
+          counts[label] = (counts[label] || 0) + 1;
+        }
+      });
+      return delay(Object.entries(counts).map(([name, value]) => ({ name, value })));
+    },
+  });
+}
+
 // ---- Student Sessions (for detail page) ----
 export function useStudentSessions(studentId: string) {
   return useQuery({
