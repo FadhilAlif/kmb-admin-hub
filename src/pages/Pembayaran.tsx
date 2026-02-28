@@ -6,8 +6,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Search } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
@@ -17,11 +19,18 @@ export default function Pembayaran() {
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [showRejectInput, setShowRejectInput] = useState(false);
+  const [search, setSearch] = useState("");
 
   const selected = bookings?.find((b) => b.id === selectedBookingId);
 
-  const pending = bookings?.filter((b) => b.status === "pending_verification") ?? [];
-  const verified = bookings?.filter((b) => b.status !== "pending_verification") ?? [];
+  const filterBySearch = (list: typeof bookings) =>
+    list?.filter((b) =>
+      b.student?.name.toLowerCase().includes(search.toLowerCase()) ||
+      b.package?.name.toLowerCase().includes(search.toLowerCase())
+    ) ?? [];
+
+  const pending = filterBySearch(bookings?.filter((b) => b.status === "pending_verification"));
+  const verified = filterBySearch(bookings?.filter((b) => b.status !== "pending_verification"));
 
   const handleApprove = () => {
     if (!selectedBookingId) return;
@@ -74,6 +83,16 @@ export default function Pembayaran() {
     <div className="space-y-6">
       <h2 className="text-2xl font-bold text-foreground">Pembayaran & Pendaftaran</h2>
 
+      <div className="relative max-w-sm">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Input
+          placeholder="Cari nama murid atau paket..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="pl-9"
+        />
+      </div>
+
       {isLoading ? (
         <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
       ) : (
@@ -87,7 +106,6 @@ export default function Pembayaran() {
         </Tabs>
       )}
 
-      {/* Detail Modal */}
       <Dialog open={!!selectedBookingId} onOpenChange={(open) => !open && closeModal()}>
         <DialogContent className="max-w-md">
           <DialogHeader>
