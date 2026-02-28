@@ -1,49 +1,36 @@
 
 
-# Admin Dashboard — Kursus Mobil Bantul (KMB)
+## Enhanced Overview Dashboard with Charts
 
-## Overview
-Admin portal for managing a driving course business. Built frontend-first with mock data, designed for accessibility (large text, high contrast) and mobile responsiveness. Primary user: the business owner (non-technical).
+### Charts to Add (based on your database schema)
 
-## Pages & Features
+1. **Bar Chart - Pemasukan Bulanan**: Monthly revenue from `payments` (verified), showing income trend over the last 6 months
+2. **Pie Chart - Distribusi Paket**: Breakdown of bookings by package type from `bookings` + `packages`
+3. **Pie Chart - Status Booking**: Distribution of booking statuses (pending, active, completed, rejected)
+4. **Bar Chart - Sesi per Minggu**: Weekly session counts (completed vs scheduled vs canceled) from `sessions`
+5. **Area Chart - Pendaftaran Murid Baru**: New student registrations over time from `students.created_at`
+6. **Donut Chart - Tipe Mobil**: Distribution of `car_type` (mobil_kursus vs mobil_sendiri) from bookings
 
-### 1. Layout & Navigation
-- Collapsible sidebar with icons: Overview, Pembayaran, Jadwal, Peserta, Katalog
-- Mobile hamburger menu
-- Header with sidebar trigger, always visible
+### Implementation Steps
 
-### 2. Overview (Dashboard Home)
-- 3 metric cards: Total Pemasukan, Menunggu Verifikasi, Sesi Hari Ini
-- Timeline list of today's scheduled sessions (student name, time, pickup address)
+1. **Expand mock data** in `mockData.ts` — add more historical payments/bookings/sessions across multiple months to make charts meaningful
+2. **Add new query hooks** in `useMockData.ts`:
+   - `useMonthlyRevenue()` — aggregated monthly payment totals
+   - `useBookingsByPackage()` — booking count per package
+   - `useBookingStatusDistribution()` — count per status
+   - `useWeeklySessionStats()` — sessions grouped by week and status
+   - `useStudentGrowth()` — monthly new student count
+3. **Rebuild `Overview.tsx`** with a grid layout:
+   - Row 1: Existing 3 metric cards (unchanged)
+   - Row 2: Bar Chart (Pemasukan Bulanan) + Pie Chart (Distribusi Paket) side by side
+   - Row 3: Donut Chart (Status Booking) + Bar Chart (Sesi Mingguan) side by side
+   - Row 4: Area Chart (Pertumbuhan Murid Baru)
+   - Row 5: Today's schedule list (existing, moved to bottom)
+4. **Use recharts** (already installed) with the existing `ChartContainer` component from `src/components/ui/chart.tsx`
 
-### 3. Pembayaran & Pendaftaran
-- Data table with tabs: Pending / Verified
-- Columns: Nama Murid, Paket, Total, Status, Tanggal
-- Click row → modal showing payment proof image, student notes
-- Approve (green) / Reject (red + rejection reason input) buttons
-
-### 4. Jadwal & Evaluasi
-- Weekly calendar view / data table of sessions
-- Click session → drawer with pickup address, status dropdown (scheduled/completed/canceled), instructor notes textarea
-- Save button to update
-
-### 5. Data Peserta (Mini CRM)
-- Student table: name, phone, pickup address
-- Detail page (`/students/:id`): booking history, session progress bar ("2 dari 5 Sesi"), instructor notes log
-
-### 6. Katalog Paket
-- Package table with all fields
-- Add/Edit form: name, car_type (dropdown), price, total_sessions
-- Toggle switch for is_active status
-
-## Data Strategy
-- `lib/mockData.ts` with realistic Indonesian mock data
-- Custom React Query hooks (e.g., `useGetPendingBookings`) returning mock data with simulated delay
-- All CRUD operations work against local state for now
-
-## Design
-- Minimum 16px body text, high contrast colors
-- Accessible buttons with clear color coding (green=approve, red=reject)
-- Fully responsive: sidebar on desktop, hamburger on mobile/tablet
-- Bahasa Indonesia for all UI labels
+### Design Notes
+- Charts use theme-aware colors via CSS variables
+- Responsive: 2-column on desktop, single column on mobile
+- All labels in Bahasa Indonesia
+- High contrast colors for accessibility
 
