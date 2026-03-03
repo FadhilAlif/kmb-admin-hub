@@ -30,26 +30,26 @@ import { cn } from "@/lib/utils";
 import { downloadDashboardPDF, downloadDashboardExcel } from "@/lib/exportDashboard";
 
 const CHART_COLORS = [
-  "hsl(220, 60%, 50%)",
-  "hsl(145, 60%, 40%)",
-  "hsl(35, 90%, 55%)",
-  "hsl(0, 70%, 55%)",
-  "hsl(280, 50%, 55%)",
-  "hsl(190, 70%, 45%)",
+  "hsl(174, 55%, 32%)",
+  "hsl(155, 50%, 42%)",
+  "hsl(195, 60%, 48%)",
+  "hsl(35, 85%, 55%)",
+  "hsl(0, 65%, 52%)",
+  "hsl(270, 45%, 55%)",
 ];
 
 const revenueConfig: ChartConfig = {
-  total: { label: "Pemasukan", color: "hsl(220, 60%, 50%)" },
+  total: { label: "Pemasukan", color: "hsl(174, 55%, 32%)" },
 };
 
 const sessionConfig: ChartConfig = {
-  completed: { label: "Selesai", color: "hsl(145, 60%, 40%)" },
-  scheduled: { label: "Terjadwal", color: "hsl(220, 60%, 50%)" },
-  canceled: { label: "Dibatalkan", color: "hsl(0, 70%, 55%)" },
+  completed: { label: "Selesai", color: "hsl(155, 50%, 42%)" },
+  scheduled: { label: "Terjadwal", color: "hsl(195, 60%, 48%)" },
+  canceled: { label: "Dibatalkan", color: "hsl(0, 65%, 52%)" },
 };
 
 const growthConfig: ChartConfig = {
-  count: { label: "Murid Baru", color: "hsl(220, 60%, 50%)" },
+  count: { label: "Murid Baru", color: "hsl(174, 55%, 32%)" },
 };
 
 export default function Overview() {

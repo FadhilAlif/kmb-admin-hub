@@ -4,90 +4,103 @@
 
 @layer base {
   :root {
-    --background: 0 0% 99%;
-    --foreground: 220 20% 10%;
+    --background: 160 15% 98%;
+    --foreground: 185 25% 10%;
 
     --card: 0 0% 100%;
-    --card-foreground: 220 20% 10%;
+    --card-foreground: 185 25% 10%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 220 20% 10%;
+    --popover-foreground: 185 25% 10%;
 
-    --primary: 220 60% 30%;
+    --primary: 174 55% 32%;
     --primary-foreground: 0 0% 98%;
 
-    --secondary: 220 15% 93%;
-    --secondary-foreground: 220 20% 10%;
+    --secondary: 170 20% 93%;
+    --secondary-foreground: 185 25% 10%;
 
-    --muted: 220 15% 93%;
-    --muted-foreground: 220 10% 42%;
+    --muted: 170 15% 93%;
+    --muted-foreground: 185 10% 42%;
 
-    --accent: 220 15% 93%;
-    --accent-foreground: 220 20% 10%;
+    --accent: 185 45% 90%;
+    --accent-foreground: 185 25% 10%;
 
     --destructive: 0 72% 50%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 220 15% 88%;
-    --input: 220 15% 88%;
-    --ring: 220 60% 30%;
+    --border: 170 15% 88%;
+    --input: 170 15% 88%;
+    --ring: 174 55% 32%;
 
-    --radius: 0.5rem;
+    --radius: 0.625rem;
 
-    --sidebar-background: 220 20% 97%;
-    --sidebar-foreground: 220 20% 15%;
-    --sidebar-primary: 220 60% 30%;
+    --sidebar-background: 170 18% 96%;
+    --sidebar-foreground: 185 25% 12%;
+    --sidebar-primary: 174 55% 32%;
     --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 220 15% 91%;
-    --sidebar-accent-foreground: 220 20% 10%;
-    --sidebar-border: 220 15% 88%;
-    --sidebar-ring: 220 60% 50%;
+    --sidebar-accent: 170 25% 90%;
+    --sidebar-accent-foreground: 185 25% 10%;
+    --sidebar-border: 170 15% 88%;
+    --sidebar-ring: 174 55% 45%;
 
-    /* Custom tokens */
-    --success: 145 60% 36%;
+    --success: 155 60% 36%;
     --success-foreground: 0 0% 98%;
+
+    --chart-1: 174 55% 32%;
+    --chart-2: 155 50% 42%;
+    --chart-3: 195 60% 48%;
+    --chart-4: 35 85% 55%;
+    --chart-5: 0 65% 52%;
+    --chart-6: 270 45% 55%;
   }
 
   .dark {
-    --background: 220 20% 6%;
-    --foreground: 0 0% 95%;
+    --background: 185 20% 5%;
+    --foreground: 160 10% 95%;
 
-    --card: 220 20% 8%;
-    --card-foreground: 0 0% 95%;
+    --card: 185 18% 8%;
+    --card-foreground: 160 10% 95%;
 
-    --popover: 220 20% 8%;
-    --popover-foreground: 0 0% 95%;
+    --popover: 185 18% 8%;
+    --popover-foreground: 160 10% 95%;
 
-    --primary: 220 60% 60%;
-    --primary-foreground: 220 20% 6%;
+    --primary: 174 55% 45%;
+    --primary-foreground: 185 25% 5%;
 
-    --secondary: 220 15% 16%;
-    --secondary-foreground: 0 0% 95%;
+    --secondary: 185 15% 15%;
+    --secondary-foreground: 160 10% 95%;
 
-    --muted: 220 15% 16%;
-    --muted-foreground: 220 10% 60%;
+    --muted: 185 15% 15%;
+    --muted-foreground: 170 10% 58%;
 
-    --accent: 220 15% 16%;
-    --accent-foreground: 0 0% 95%;
+    --accent: 185 20% 14%;
+    --accent-foreground: 160 10% 95%;
 
     --destructive: 0 62% 40%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 220 15% 18%;
-    --input: 220 15% 18%;
-    --ring: 220 60% 60%;
+    --border: 185 15% 16%;
+    --input: 185 15% 16%;
+    --ring: 174 55% 45%;
 
-    --sidebar-background: 220 20% 7%;
-    --sidebar-foreground: 0 0% 90%;
-    --sidebar-primary: 220 60% 60%;
+    --sidebar-background: 185 20% 6%;
+    --sidebar-foreground: 160 10% 90%;
+    --sidebar-primary: 174 55% 45%;
     --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 220 15% 14%;
-    --sidebar-accent-foreground: 0 0% 90%;
-    --sidebar-border: 220 15% 14%;
-    --sidebar-ring: 220 60% 50%;
+    --sidebar-accent: 185 15% 12%;
+    --sidebar-accent-foreground: 160 10% 90%;
+    --sidebar-border: 185 15% 13%;
+    --sidebar-ring: 174 55% 45%;
 
-    --success: 145 60% 42%;
+    --success: 155 55% 42%;
     --success-foreground: 0 0% 98%;
+
+    --chart-1: 174 55% 45%;
+    --chart-2: 155 50% 48%;
+    --chart-3: 195 55% 55%;
+    --chart-4: 35 80% 58%;
+    --chart-5: 0 60% 55%;
+    --chart-6: 270 40% 58%;
   }
 }
 
