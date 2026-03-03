@@ -4,12 +4,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, DrawerFooter, DrawerClose } from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Search } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import type { Session } from "@/lib/mockData";
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function Jadwal() {
   const { data: sessions, isLoading } = useSessionsWithStudents();
@@ -17,6 +21,8 @@ export default function Jadwal() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editStatus, setEditStatus] = useState<Session["status"]>("scheduled");
   const [editNotes, setEditNotes] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
 
   const selected = sessions?.find((s) => s.id === selectedId);
 
@@ -36,11 +42,41 @@ export default function Jadwal() {
   const statusColor = (s: string) =>
     s === "completed" ? "default" : s === "canceled" ? "destructive" : "secondary";
 
-  const sorted = sessions?.slice().sort((a, b) => new Date(b.start_time).getTime() - new Date(a.start_time).getTime());
+  const filtered = sessions
+    ?.filter((s) => statusFilter === "all" || s.status === statusFilter)
+    .filter((s) =>
+      s.student?.name?.toLowerCase().includes(search.toLowerCase()) ||
+      s.status.toLowerCase().includes(search.toLowerCase())
+    )
+    .slice()
+    .sort((a, b) => new Date(b.start_time).getTime() - new Date(a.start_time).getTime());
 
   return (
     <div className="space-y-6">
       <h2 className="text-2xl font-bold text-foreground">Jadwal & Evaluasi</h2>
+
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Cari nama murid..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-[180px]">
+            <SelectValue placeholder="Filter Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Semua Status</SelectItem>
+            <SelectItem value="scheduled">Scheduled</SelectItem>
+            <SelectItem value="completed">Completed</SelectItem>
+            <SelectItem value="canceled">Canceled</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
 
       {isLoading ? (
         <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
@@ -55,13 +91,15 @@ export default function Jadwal() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {sorted?.map((s) => (
+            {filtered?.length === 0 ? (
+              <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-8">Tidak ada data.</TableCell></TableRow>
+            ) : filtered?.map((s) => (
               <TableRow key={s.id} className="cursor-pointer" onClick={() => openDrawer(s)}>
                 <TableCell>{format(new Date(s.start_time), "dd/MM/yyyy")}</TableCell>
                 <TableCell>{format(new Date(s.start_time), "HH:mm")} – {format(new Date(s.end_time), "HH:mm")}</TableCell>
                 <TableCell className="font-medium">{s.student?.name ?? "—"}</TableCell>
                 <TableCell className="hidden sm:table-cell">
-                  <Badge variant={statusColor(s.status)}>{s.status}</Badge>
+                  <Badge variant={statusColor(s.status)}>{capitalize(s.status)}</Badge>
                 </TableCell>
               </TableRow>
             ))}
@@ -69,7 +107,6 @@ export default function Jadwal() {
         </Table>
       )}
 
-      {/* Session Detail Drawer */}
       <Drawer open={!!selectedId} onOpenChange={(open) => !open && setSelectedId(null)}>
         <DrawerContent>
           <DrawerHeader>
