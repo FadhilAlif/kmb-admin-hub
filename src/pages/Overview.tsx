@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import {
   useDashboardStats,
   useMonthlyRevenue,
+  useDailyRevenue,
   useBookingsByPackage,
   useBookingStatusDistribution,
   useWeeklySessionStats,
@@ -17,8 +19,8 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
   PieChart, Pie, Cell,
   AreaChart, Area,
-  ResponsiveContainer,
 } from "recharts";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 const CHART_COLORS = [
   "hsl(220, 60%, 50%)",
@@ -44,8 +46,10 @@ const growthConfig: ChartConfig = {
 };
 
 export default function Overview() {
+  const [revenueView, setRevenueView] = useState<"monthly" | "daily">("monthly");
   const { data, isLoading } = useDashboardStats();
   const { data: revenue, isLoading: revLoading } = useMonthlyRevenue();
+  const { data: dailyRevenue, isLoading: dailyRevLoading } = useDailyRevenue();
   const { data: byPackage, isLoading: pkgLoading } = useBookingsByPackage();
   const { data: statusDist, isLoading: statusLoading } = useBookingStatusDistribution();
   const { data: weeklyStats, isLoading: weeklyLoading } = useWeeklySessionStats();
@@ -53,6 +57,10 @@ export default function Overview() {
   const { data: carType, isLoading: carLoading } = useCarTypeDistribution();
 
   const renderSkeleton = () => <Skeleton className="h-[250px] w-full" />;
+
+  const isRevChartLoading = revenueView === "monthly" ? revLoading : dailyRevLoading;
+  const revChartData = revenueView === "monthly" ? revenue : dailyRevenue;
+  const revDataKey = revenueView === "monthly" ? "month" : "day";
 
   return (
     <div className="space-y-6">
@@ -100,18 +108,56 @@ export default function Overview() {
         </Card>
       </div>
 
-      {/* Row 2: Revenue Bar Chart + Package Pie Chart */}
+      {/* Today's Schedule - moved above charts */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Jadwal Hari Ini</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="space-y-3">
+              {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
+            </div>
+          ) : data?.todaySessions && data.todaySessions.length > 0 ? (
+            <div className="space-y-3">
+              {data.todaySessions.map((session) => (
+                <div key={session.id} className="flex items-start gap-4 rounded-lg border border-border p-4">
+                  <div className="flex flex-col items-center text-sm font-mono text-muted-foreground">
+                    <span>{format(new Date(session.start_time), "HH:mm")}</span>
+                    <span className="text-xs">—</span>
+                    <span>{format(new Date(session.end_time), "HH:mm")}</span>
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-foreground">{session.student?.name ?? "—"}</p>
+                    <p className="text-sm text-muted-foreground truncate">{session.student?.pickup_address ?? "—"}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-muted-foreground">Tidak ada jadwal hari ini.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Row 1: Revenue Bar Chart + Package Pie Chart */}
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Pemasukan Bulanan</CardTitle>
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="text-lg">Pemasukan</CardTitle>
+            <Tabs value={revenueView} onValueChange={(v) => setRevenueView(v as "monthly" | "daily")}>
+              <TabsList className="h-8">
+                <TabsTrigger value="monthly" className="text-xs px-3 h-7">Bulanan</TabsTrigger>
+                <TabsTrigger value="daily" className="text-xs px-3 h-7">Harian</TabsTrigger>
+              </TabsList>
+            </Tabs>
           </CardHeader>
           <CardContent>
-            {revLoading ? renderSkeleton() : (
+            {isRevChartLoading ? renderSkeleton() : (
               <ChartContainer config={revenueConfig} className="aspect-[4/3] w-full">
-                <BarChart data={revenue} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                <BarChart data={revChartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                  <XAxis dataKey="month" className="text-xs" />
+                  <XAxis dataKey={revDataKey} className="text-xs" tick={{ fontSize: revenueView === "daily" ? 10 : 12 }} angle={revenueView === "daily" ? -45 : 0} textAnchor={revenueView === "daily" ? "end" : "middle"} height={revenueView === "daily" ? 50 : 30} />
                   <YAxis tickFormatter={(v) => `${(v / 1000000).toFixed(1)}jt`} className="text-xs" />
                   <ChartTooltip content={<ChartTooltipContent formatter={(value) => formatRupiah(value as number)} />} />
                   <Bar dataKey="total" fill="var(--color-total)" radius={[4, 4, 0, 0]} />
@@ -142,7 +188,7 @@ export default function Overview() {
         </Card>
       </div>
 
-      {/* Row 3: Status Donut + Weekly Sessions Bar */}
+      {/* Row 2: Status Donut + Weekly Sessions Bar */}
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
@@ -186,7 +232,7 @@ export default function Overview() {
         </Card>
       </div>
 
-      {/* Row 4: Student Growth + Car Type */}
+      {/* Row 3: Student Growth + Car Type */}
       <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
@@ -227,38 +273,6 @@ export default function Overview() {
           </CardContent>
         </Card>
       </div>
-
-      {/* Today's Schedule */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Jadwal Hari Ini</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {isLoading ? (
-            <div className="space-y-3">
-              {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 w-full" />)}
-            </div>
-          ) : data?.todaySessions && data.todaySessions.length > 0 ? (
-            <div className="space-y-3">
-              {data.todaySessions.map((session) => (
-                <div key={session.id} className="flex items-start gap-4 rounded-lg border border-border p-4">
-                  <div className="flex flex-col items-center text-sm font-mono text-muted-foreground">
-                    <span>{format(new Date(session.start_time), "HH:mm")}</span>
-                    <span className="text-xs">—</span>
-                    <span>{format(new Date(session.end_time), "HH:mm")}</span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold text-foreground">{session.student?.name ?? "—"}</p>
-                    <p className="text-sm text-muted-foreground truncate">{session.student?.pickup_address ?? "—"}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-muted-foreground">Tidak ada jadwal hari ini.</p>
-          )}
-        </CardContent>
-      </Card>
     </div>
   );
 }

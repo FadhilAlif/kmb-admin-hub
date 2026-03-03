@@ -160,12 +160,11 @@ export function useMonthlyRevenue() {
       const monthMap: Record<string, number> = {};
       const verifiedPayments = payments.filter((p) => p.status === "verified");
       verifiedPayments.forEach((p) => {
-        const month = p.created_at.slice(0, 7); // "YYYY-MM"
+        const month = p.created_at.slice(0, 7);
         monthMap[month] = (monthMap[month] || 0) + p.amount;
       });
-      // Last 6 months
       const months: { month: string; total: number }[] = [];
-      const now = new Date(2026, 1, 28); // current date
+      const now = new Date(2026, 1, 28);
       for (let i = 5; i >= 0; i--) {
         const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
         const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -173,6 +172,30 @@ export function useMonthlyRevenue() {
         months.push({ month: labels[d.getMonth()], total: monthMap[key] || 0 });
       }
       return delay(months);
+    },
+  });
+}
+
+export function useDailyRevenue() {
+  return useQuery({
+    queryKey: ["daily-revenue"],
+    queryFn: () => {
+      const dayMap: Record<string, number> = {};
+      const verifiedPayments = payments.filter((p) => p.status === "verified");
+      verifiedPayments.forEach((p) => {
+        const day = p.created_at.slice(0, 10);
+        dayMap[day] = (dayMap[day] || 0) + p.amount;
+      });
+      const days: { day: string; total: number }[] = [];
+      const now = new Date(2026, 1, 28);
+      for (let i = 29; i >= 0; i--) {
+        const d = new Date(now);
+        d.setDate(now.getDate() - i);
+        const key = d.toISOString().slice(0, 10);
+        const label = `${d.getDate()}/${d.getMonth() + 1}`;
+        days.push({ day: label, total: dayMap[key] || 0 });
+      }
+      return delay(days);
     },
   });
 }
