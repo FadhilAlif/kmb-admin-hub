@@ -1,20 +1,48 @@
 import { useState } from "react";
-import { useSessionsWithStudents, useUpdateSession } from "@/hooks/useMockData";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  useSessionsWithStudents,
+  useUpdateSession,
+} from "@/hooks/useSupabaseData";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, DrawerFooter, DrawerClose } from "@/components/ui/drawer";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerClose,
+} from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Search, CalendarIcon, X } from "lucide-react";
 import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import type { Session } from "@/lib/mockData";
+import type { Session } from "@/hooks/useSupabaseData";
 import type { DateRange } from "react-day-picker";
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -39,29 +67,45 @@ export default function Jadwal() {
 
   const handleSave = () => {
     if (!selectedId) return;
-    updateMutation.mutate({ id: selectedId, status: editStatus, instructor_notes: editNotes }, {
-      onSuccess: () => { toast.success("Sesi diperbarui!"); setSelectedId(null); },
-    });
+    updateMutation.mutate(
+      { id: selectedId, status: editStatus, instructor_notes: editNotes },
+      {
+        onSuccess: () => {
+          toast.success("Sesi diperbarui!");
+          setSelectedId(null);
+        },
+      },
+    );
   };
 
   const statusColor = (s: string) =>
-    s === "completed" ? "default" : s === "canceled" ? "destructive" : "secondary";
+    s === "completed"
+      ? "default"
+      : s === "canceled"
+        ? "destructive"
+        : "secondary";
 
   const filtered = sessions
     ?.filter((s) => statusFilter === "all" || s.status === statusFilter)
-    .filter((s) =>
-      s.student?.name?.toLowerCase().includes(search.toLowerCase()) ||
-      s.status.toLowerCase().includes(search.toLowerCase())
+    .filter(
+      (s) =>
+        s.student?.name?.toLowerCase().includes(search.toLowerCase()) ||
+        s.status.toLowerCase().includes(search.toLowerCase()),
     )
     .filter((s) => {
       if (!dateRange?.from) return true;
       const sessionDate = new Date(s.start_time);
       const from = startOfDay(dateRange.from);
-      const to = dateRange.to ? endOfDay(dateRange.to) : endOfDay(dateRange.from);
+      const to = dateRange.to
+        ? endOfDay(dateRange.to)
+        : endOfDay(dateRange.from);
       return isWithinInterval(sessionDate, { start: from, end: to });
     })
     .slice()
-    .sort((a, b) => new Date(b.start_time).getTime() - new Date(a.start_time).getTime());
+    .sort(
+      (a, b) =>
+        new Date(b.start_time).getTime() - new Date(a.start_time).getTime(),
+    );
 
   return (
     <div className="space-y-6">
@@ -95,14 +139,16 @@ export default function Jadwal() {
                 variant="outline"
                 className={cn(
                   "w-[240px] justify-start text-left font-normal",
-                  !dateRange?.from && "text-muted-foreground"
+                  !dateRange?.from && "text-muted-foreground",
                 )}
               >
                 <CalendarIcon className="mr-2 h-4 w-4" />
                 {dateRange?.from ? (
-                  dateRange.to
-                    ? `${format(dateRange.from, "dd/MM/yyyy")} - ${format(dateRange.to, "dd/MM/yyyy")}`
-                    : format(dateRange.from, "dd/MM/yyyy")
+                  dateRange.to ? (
+                    `${format(dateRange.from, "dd/MM/yyyy")} - ${format(dateRange.to, "dd/MM/yyyy")}`
+                  ) : (
+                    format(dateRange.from, "dd/MM/yyyy")
+                  )
                 ) : (
                   <span>Filter Tanggal</span>
                 )}
@@ -120,7 +166,12 @@ export default function Jadwal() {
             </PopoverContent>
           </Popover>
           {dateRange?.from && (
-            <Button variant="ghost" size="icon" onClick={() => setDateRange(undefined)} className="h-9 w-9">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setDateRange(undefined)}
+              className="h-9 w-9"
+            >
               <X className="h-4 w-4" />
             </Button>
           )}
@@ -128,7 +179,11 @@ export default function Jadwal() {
       </div>
 
       {isLoading ? (
-        <div className="space-y-3">{[1, 2, 3].map((i) => <Skeleton key={i} className="h-12 w-full" />)}</div>
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-12 w-full" />
+          ))}
+        </div>
       ) : (
         <Table>
           <TableHeader>
@@ -141,37 +196,74 @@ export default function Jadwal() {
           </TableHeader>
           <TableBody>
             {filtered?.length === 0 ? (
-              <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground py-8">Tidak ada data.</TableCell></TableRow>
-            ) : filtered?.map((s) => (
-              <TableRow key={s.id} className="cursor-pointer" onClick={() => openDrawer(s)}>
-                <TableCell>{format(new Date(s.start_time), "dd/MM/yyyy")}</TableCell>
-                <TableCell>{format(new Date(s.start_time), "HH:mm")} – {format(new Date(s.end_time), "HH:mm")}</TableCell>
-                <TableCell className="font-medium">{s.student?.name ?? "—"}</TableCell>
-                <TableCell className="hidden sm:table-cell">
-                  <Badge variant={statusColor(s.status)}>{capitalize(s.status)}</Badge>
+              <TableRow>
+                <TableCell
+                  colSpan={4}
+                  className="text-center text-muted-foreground py-8"
+                >
+                  Tidak ada data.
                 </TableCell>
               </TableRow>
-            ))}
+            ) : (
+              filtered?.map((s) => (
+                <TableRow
+                  key={s.id}
+                  className="cursor-pointer"
+                  onClick={() => openDrawer(s)}
+                >
+                  <TableCell>
+                    {format(new Date(s.start_time), "dd/MM/yyyy")}
+                  </TableCell>
+                  <TableCell>
+                    {format(new Date(s.start_time), "HH:mm")} –{" "}
+                    {format(new Date(s.end_time), "HH:mm")}
+                  </TableCell>
+                  <TableCell className="font-medium">
+                    {s.student?.name ?? "—"}
+                  </TableCell>
+                  <TableCell className="hidden sm:table-cell">
+                    <Badge variant={statusColor(s.status)}>
+                      {capitalize(s.status)}
+                    </Badge>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
           </TableBody>
         </Table>
       )}
 
-      <Drawer open={!!selectedId} onOpenChange={(open) => !open && setSelectedId(null)}>
+      <Drawer
+        open={!!selectedId}
+        onOpenChange={(open) => !open && setSelectedId(null)}
+      >
         <DrawerContent>
           <DrawerHeader>
             <DrawerTitle>Detail Sesi</DrawerTitle>
-            <DrawerDescription>{selected?.student?.name} — {selected ? format(new Date(selected.start_time), "dd/MM/yyyy HH:mm") : ""}</DrawerDescription>
+            <DrawerDescription>
+              {selected?.student?.name} —{" "}
+              {selected
+                ? format(new Date(selected.start_time), "dd/MM/yyyy HH:mm")
+                : ""}
+            </DrawerDescription>
           </DrawerHeader>
           {selected && (
             <div className="px-4 space-y-4">
               <div>
                 <p className="text-sm text-muted-foreground">Titik Jemput</p>
-                <p className="font-medium text-foreground">{selected.student?.pickup_address ?? "—"}</p>
+                <p className="font-medium text-foreground">
+                  {selected.student?.pickup_address ?? "—"}
+                </p>
               </div>
               <div>
                 <p className="text-sm text-muted-foreground mb-1">Status</p>
-                <Select value={editStatus} onValueChange={(v) => setEditStatus(v as Session["status"])}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
+                <Select
+                  value={editStatus}
+                  onValueChange={(v) => setEditStatus(v as Session["status"])}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="scheduled">Scheduled</SelectItem>
                     <SelectItem value="completed">Completed</SelectItem>
@@ -180,14 +272,25 @@ export default function Jadwal() {
                 </Select>
               </div>
               <div>
-                <p className="text-sm text-muted-foreground mb-1">Catatan Instruktur</p>
-                <Textarea value={editNotes} onChange={(e) => setEditNotes(e.target.value)} placeholder="Tulis catatan evaluasi..." rows={4} />
+                <p className="text-sm text-muted-foreground mb-1">
+                  Catatan Instruktur
+                </p>
+                <Textarea
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                  placeholder="Tulis catatan evaluasi..."
+                  rows={4}
+                />
               </div>
             </div>
           )}
           <DrawerFooter>
-            <Button onClick={handleSave} disabled={updateMutation.isPending}>Simpan</Button>
-            <DrawerClose asChild><Button variant="outline">Tutup</Button></DrawerClose>
+            <Button onClick={handleSave} disabled={updateMutation.isPending}>
+              Simpan
+            </Button>
+            <DrawerClose asChild>
+              <Button variant="outline">Tutup</Button>
+            </DrawerClose>
           </DrawerFooter>
         </DrawerContent>
       </Drawer>

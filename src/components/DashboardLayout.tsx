@@ -16,10 +16,17 @@ export default function DashboardLayout() {
         <div className="flex-1 flex flex-col min-w-0">
           <header className="h-14 flex items-center border-b border-border px-4 bg-background sticky top-0 z-10">
             <SidebarTrigger className="mr-4" />
-            <h1 className="text-lg font-bold text-foreground">Kursus Mobil Bantul</h1>
+            <h1 className="text-lg font-bold text-foreground">
+              Kursus Mobil Bantul
+            </h1>
             <div className="ml-auto flex items-center gap-1">
               <ThemeToggle />
-              <Button variant="ghost" size="icon" onClick={logout} aria-label="Logout">
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => logout()}
+                aria-label="Logout"
+              >
                 <LogOut className="h-5 w-5" />
               </Button>
             </div>

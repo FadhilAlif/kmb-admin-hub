@@ -15,7 +15,7 @@ import {
   useWeeklySessionStats,
   useStudentGrowth,
   useCarTypeDistribution,
-} from "@/hooks/useMockData";
+} from "@/hooks/useSupabaseData";
 import { formatRupiah } from "@/lib/mockData";
 import {
   CreditCard,
