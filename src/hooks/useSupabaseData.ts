@@ -149,7 +149,6 @@ export function useVerifyPayment() {
     mutationFn: async ({
       bookingId,
       action,
-      reason,
     }: {
       bookingId: string;
       action: "approve" | "reject";
@@ -184,8 +183,66 @@ export function useVerifyPayment() {
         .update({ status: newBookingStatus })
         .eq("id", bookingId);
       if (bookingError) throw bookingError;
+
+      // Auto-generate sessions when approved
+      if (action === "approve") {
+        // Check if sessions already exist for this booking
+        const { data: existingSessions } = await supabase
+          .from("sessions")
+          .select("id")
+          .eq("booking_id", bookingId);
+
+        if (!existingSessions || existingSessions.length === 0) {
+          // Fetch booking + package info
+          const { data: booking, error: bookingFetchError } = await supabase
+            .from("bookings")
+            .select("package:packages(total_sessions)")
+            .eq("id", bookingId)
+            .single();
+          if (bookingFetchError) throw bookingFetchError;
+
+          const pkg = booking.package as { total_sessions: number } | null;
+          const totalSessions = pkg?.total_sessions ?? 1;
+
+          // Generate sessions: start from next Monday at 08:00
+          // Each session is 2 hours, spaced 3 days apart
+          const sessionsToInsert = [];
+          const startBase = new Date();
+          // Advance to next Monday
+          const dayOfWeek = startBase.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+          const daysUntilMonday = dayOfWeek === 0 ? 1 : 8 - dayOfWeek;
+          startBase.setDate(startBase.getDate() + daysUntilMonday);
+          startBase.setHours(8, 0, 0, 0);
+
+          for (let i = 0; i < totalSessions; i++) {
+            const sessionStart = new Date(startBase);
+            sessionStart.setDate(startBase.getDate() + i * 3); // 3 days apart
+            const sessionEnd = new Date(sessionStart);
+            sessionEnd.setHours(sessionStart.getHours() + 2); // 2 hours each
+
+            sessionsToInsert.push({
+              booking_id: bookingId,
+              session_number: i + 1,
+              start_time: sessionStart.toISOString(),
+              end_time: sessionEnd.toISOString(),
+              status: "scheduled" as const,
+              instructor_notes: null,
+            });
+          }
+
+          const { error: sessError } = await supabase
+            .from("sessions")
+            .insert(sessionsToInsert);
+          if (sessError) throw sessError;
+        }
+      }
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["bookings-details"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["bookings-details"] });
+      qc.invalidateQueries({ queryKey: ["sessions"] });
+      qc.invalidateQueries({ queryKey: ["sessions-students"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
+    },
   });
 }
 
@@ -235,20 +292,32 @@ export function useUpdateSession() {
       id,
       status,
       instructor_notes,
+      start_time,
+      end_time,
     }: {
       id: string;
       status: "scheduled" | "completed" | "canceled";
       instructor_notes: string;
+      start_time?: string;
+      end_time?: string;
     }) => {
+      const updatePayload: Record<string, unknown> = {
+        status,
+        instructor_notes,
+      };
+      if (start_time) updatePayload.start_time = start_time;
+      if (end_time) updatePayload.end_time = end_time;
+
       const { error } = await supabase
         .from("sessions")
-        .update({ status, instructor_notes })
+        .update(updatePayload)
         .eq("id", id);
       if (error) throw error;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sessions"] });
       qc.invalidateQueries({ queryKey: ["sessions-students"] });
+      qc.invalidateQueries({ queryKey: ["dashboard-stats"] });
     },
   });
 }
@@ -269,11 +338,11 @@ export function useDashboardStats() {
         0,
       );
 
-      // Pending verification count
+      // Pending verification count — payments yang belum diverifikasi
       const { count: pendingCount, error: pendingError } = await supabase
-        .from("bookings")
+        .from("payments")
         .select("*", { count: "exact", head: true })
-        .eq("status", "pending_verification");
+        .eq("status", "pending");
       if (pendingError) throw pendingError;
 
       // Today's sessions

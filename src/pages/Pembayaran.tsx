@@ -38,7 +38,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, CalendarIcon, X } from "lucide-react";
+import { Search, CalendarIcon, X, ScrollText } from "lucide-react";
 import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -66,9 +66,7 @@ export default function Pembayaran() {
         b.student?.name.toLowerCase().includes(search.toLowerCase()) ||
         b.package?.name.toLowerCase().includes(search.toLowerCase());
       const matchStatus =
-        statusFilter === "all" ||
-        b.payment?.status === statusFilter ||
-        (statusFilter === "pending" && b.status === "pending_verification");
+        statusFilter === "all" || b.payment?.status === statusFilter;
       const matchDate = (() => {
         if (!dateRange?.from) return true;
         const bookingDate = new Date(b.created_at);
@@ -81,11 +79,13 @@ export default function Pembayaran() {
       return matchSearch && matchStatus && matchDate;
     }) ?? [];
 
+  // "Pending" = booking yang sudah ada payment-nya tapi belum diverifikasi
+  // Ini mencakup status booking: awaiting_payment, pending_verification
   const pending = filterBySearch(
-    bookings?.filter((b) => b.status === "pending_verification"),
+    bookings?.filter((b) => b.payment?.status === "pending"),
   );
   const verified = filterBySearch(
-    bookings?.filter((b) => b.status !== "pending_verification"),
+    bookings?.filter((b) => b.payment?.status !== "pending"),
   );
 
   const handleApprove = () => {
@@ -326,21 +326,8 @@ export default function Pembayaran() {
                     download
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-md bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition"
                   >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="h-4 w-4"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                      <polyline points="7 10 12 15 17 10" />
-                      <line x1="12" y1="15" x2="12" y2="3" />
-                    </svg>
-                    Download Bukti (PDF)
+                    <ScrollText size={16} />
+                    Lihat Bukti Transfer
                   </a>
                 ) : (
                   <img
@@ -351,7 +338,7 @@ export default function Pembayaran() {
                 )}
               </div>
 
-              {selected.status === "pending_verification" && (
+              {selected.payment?.status === "pending" && (
                 <div className="space-y-3 pt-2">
                   {showRejectInput ? (
                     <div className="space-y-2">
@@ -382,18 +369,18 @@ export default function Pembayaran() {
                   ) : (
                     <div className="flex gap-2">
                       <Button
-                        className="flex-1 bg-green-600 hover:bg-green-700 text-white"
-                        onClick={handleApprove}
-                        disabled={verifyMutation.isPending}
-                      >
-                        Approve
-                      </Button>
-                      <Button
                         variant="destructive"
                         className="flex-1"
                         onClick={() => setShowRejectInput(true)}
                       >
-                        Reject
+                        Tolak
+                      </Button>
+                      <Button
+                        className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                        onClick={handleApprove}
+                        disabled={verifyMutation.isPending}
+                      >
+                        Diterima
                       </Button>
                     </div>
                   )}
