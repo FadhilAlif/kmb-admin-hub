@@ -107,13 +107,13 @@ export default function Pembayaran() {
       )}
 
       <Dialog open={!!selectedBookingId} onOpenChange={(open) => !open && closeModal()}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
+        <DialogContent className="max-w-md max-h-[85vh] flex flex-col">
+          <DialogHeader className="flex-shrink-0">
             <DialogTitle className="text-lg">Detail Pembayaran</DialogTitle>
             <DialogDescription>Verifikasi bukti transfer murid</DialogDescription>
           </DialogHeader>
           {selected && (
-            <div className="space-y-4">
+            <div className="space-y-4 overflow-y-auto flex-1 pr-1">
               <div>
                 <p className="text-sm text-muted-foreground">Nama Murid</p>
                 <p className="font-semibold text-foreground">{selected.student?.name}</p>
