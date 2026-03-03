@@ -38,7 +38,7 @@ import {
   DrawerClose,
 } from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search, CalendarIcon, X } from "lucide-react";
+import { Search, CalendarIcon, X, Clock } from "lucide-react";
 import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -53,22 +53,43 @@ export default function Jadwal() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editStatus, setEditStatus] = useState<Session["status"]>("scheduled");
   const [editNotes, setEditNotes] = useState("");
+  // ISO local datetime string for <input type="datetime-local">
+  const [editStartTime, setEditStartTime] = useState("");
+  const [editEndTime, setEditEndTime] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [dateRange, setDateRange] = useState<DateRange | undefined>();
 
   const selected = sessions?.find((s) => s.id === selectedId);
 
+  const toLocalDatetimeInput = (iso: string) => {
+    const d = new Date(iso);
+    // Format: YYYY-MM-DDTHH:mm (required by datetime-local input)
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
   const openDrawer = (s: NonNullable<typeof selected>) => {
     setSelectedId(s.id);
     setEditStatus(s.status);
-    setEditNotes(s.instructor_notes);
+    setEditNotes(s.instructor_notes ?? "");
+    setEditStartTime(toLocalDatetimeInput(s.start_time));
+    setEditEndTime(toLocalDatetimeInput(s.end_time));
   };
 
   const handleSave = () => {
     if (!selectedId) return;
+    // Convert datetime-local string back to ISO UTC
+    const toISO = (local: string) =>
+      local ? new Date(local).toISOString() : undefined;
     updateMutation.mutate(
-      { id: selectedId, status: editStatus, instructor_notes: editNotes },
+      {
+        id: selectedId,
+        status: editStatus,
+        instructor_notes: editNotes,
+        start_time: toISO(editStartTime),
+        end_time: toISO(editEndTime),
+      },
       {
         onSuccess: () => {
           toast.success("Sesi diperbarui!");
@@ -270,6 +291,28 @@ export default function Jadwal() {
                     <SelectItem value="canceled">Canceled</SelectItem>
                   </SelectContent>
                 </Select>
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground mb-1">
+                  <Clock className="inline h-3.5 w-3.5 mr-1" />
+                  Mulai
+                </p>
+                <Input
+                  type="datetime-local"
+                  value={editStartTime}
+                  onChange={(e) => setEditStartTime(e.target.value)}
+                />
+              </div>
+              <div>
+                <p className="text-sm text-muted-foreground mb-1">
+                  <Clock className="inline h-3.5 w-3.5 mr-1" />
+                  Selesai
+                </p>
+                <Input
+                  type="datetime-local"
+                  value={editEndTime}
+                  onChange={(e) => setEditEndTime(e.target.value)}
+                />
               </div>
               <div>
                 <p className="text-sm text-muted-foreground mb-1">
