@@ -6,12 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, DrawerFooter, DrawerClose } from "@/components/ui/drawer";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Search } from "lucide-react";
-import { format } from "date-fns";
+import { Search, CalendarIcon, X } from "lucide-react";
+import { format, isWithinInterval, startOfDay, endOfDay } from "date-fns";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import type { Session } from "@/lib/mockData";
+import type { DateRange } from "react-day-picker";
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -23,6 +27,7 @@ export default function Jadwal() {
   const [editNotes, setEditNotes] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [dateRange, setDateRange] = useState<DateRange | undefined>();
 
   const selected = sessions?.find((s) => s.id === selectedId);
 
@@ -48,6 +53,13 @@ export default function Jadwal() {
       s.student?.name?.toLowerCase().includes(search.toLowerCase()) ||
       s.status.toLowerCase().includes(search.toLowerCase())
     )
+    .filter((s) => {
+      if (!dateRange?.from) return true;
+      const sessionDate = new Date(s.start_time);
+      const from = startOfDay(dateRange.from);
+      const to = dateRange.to ? endOfDay(dateRange.to) : endOfDay(dateRange.from);
+      return isWithinInterval(sessionDate, { start: from, end: to });
+    })
     .slice()
     .sort((a, b) => new Date(b.start_time).getTime() - new Date(a.start_time).getTime());
 
@@ -55,7 +67,7 @@ export default function Jadwal() {
     <div className="space-y-6">
       <h2 className="text-2xl font-bold text-foreground">Jadwal & Evaluasi</h2>
 
-      <div className="flex flex-col sm:flex-row gap-3">
+      <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
         <div className="relative flex-1 max-w-sm">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
@@ -76,6 +88,43 @@ export default function Jadwal() {
             <SelectItem value="canceled">Canceled</SelectItem>
           </SelectContent>
         </Select>
+        <div className="flex items-center gap-2">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                variant="outline"
+                className={cn(
+                  "w-[240px] justify-start text-left font-normal",
+                  !dateRange?.from && "text-muted-foreground"
+                )}
+              >
+                <CalendarIcon className="mr-2 h-4 w-4" />
+                {dateRange?.from ? (
+                  dateRange.to
+                    ? `${format(dateRange.from, "dd/MM/yyyy")} - ${format(dateRange.to, "dd/MM/yyyy")}`
+                    : format(dateRange.from, "dd/MM/yyyy")
+                ) : (
+                  <span>Filter Tanggal</span>
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-0" align="start">
+              <Calendar
+                mode="range"
+                selected={dateRange}
+                onSelect={setDateRange}
+                numberOfMonths={1}
+                initialFocus
+                className={cn("p-3 pointer-events-auto")}
+              />
+            </PopoverContent>
+          </Popover>
+          {dateRange?.from && (
+            <Button variant="ghost" size="icon" onClick={() => setDateRange(undefined)} className="h-9 w-9">
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
       </div>
 
       {isLoading ? (
