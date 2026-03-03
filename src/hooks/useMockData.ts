@@ -153,47 +153,65 @@ export function useDashboardStats() {
 
 // ---- Chart Data Hooks ----
 
-export function useMonthlyRevenue() {
+export function useMonthlyRevenue(from?: Date, to?: Date) {
   return useQuery({
-    queryKey: ["monthly-revenue"],
+    queryKey: ["monthly-revenue", from?.toISOString(), to?.toISOString()],
     queryFn: () => {
       const monthMap: Record<string, number> = {};
-      const verifiedPayments = payments.filter((p) => p.status === "verified");
-      verifiedPayments.forEach((p) => {
+      let filtered = payments.filter((p) => p.status === "verified");
+      if (from) filtered = filtered.filter((p) => new Date(p.created_at) >= from);
+      if (to) {
+        const endOfTo = new Date(to);
+        endOfTo.setHours(23, 59, 59, 999);
+        filtered = filtered.filter((p) => new Date(p.created_at) <= endOfTo);
+      }
+      filtered.forEach((p) => {
         const month = p.created_at.slice(0, 7);
         monthMap[month] = (monthMap[month] || 0) + p.amount;
       });
-      const months: { month: string; total: number }[] = [];
-      const now = new Date(2026, 1, 28);
-      for (let i = 5; i >= 0; i--) {
-        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+
+      // Determine range
+      const startDate = from || new Date(2025, 8, 1);
+      const endDate = to || new Date(2026, 1, 28);
+      const months: { month: string; total: number; rawDate: string }[] = [];
+      const labels = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+      const d = new Date(startDate.getFullYear(), startDate.getMonth(), 1);
+      while (d <= endDate) {
         const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-        const labels = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-        months.push({ month: labels[d.getMonth()], total: monthMap[key] || 0 });
+        months.push({ month: `${labels[d.getMonth()]} ${d.getFullYear().toString().slice(2)}`, total: monthMap[key] || 0, rawDate: key });
+        d.setMonth(d.getMonth() + 1);
       }
       return delay(months);
     },
   });
 }
 
-export function useDailyRevenue() {
+export function useDailyRevenue(from?: Date, to?: Date) {
   return useQuery({
-    queryKey: ["daily-revenue"],
+    queryKey: ["daily-revenue", from?.toISOString(), to?.toISOString()],
     queryFn: () => {
       const dayMap: Record<string, number> = {};
-      const verifiedPayments = payments.filter((p) => p.status === "verified");
-      verifiedPayments.forEach((p) => {
+      let filtered = payments.filter((p) => p.status === "verified");
+      if (from) filtered = filtered.filter((p) => new Date(p.created_at) >= from);
+      if (to) {
+        const endOfTo = new Date(to);
+        endOfTo.setHours(23, 59, 59, 999);
+        filtered = filtered.filter((p) => new Date(p.created_at) <= endOfTo);
+      }
+      filtered.forEach((p) => {
         const day = p.created_at.slice(0, 10);
         dayMap[day] = (dayMap[day] || 0) + p.amount;
       });
-      const days: { day: string; total: number }[] = [];
-      const now = new Date(2026, 1, 28);
-      for (let i = 29; i >= 0; i--) {
-        const d = new Date(now);
-        d.setDate(now.getDate() - i);
+
+      const startDate = from || new Date(2026, 0, 30);
+      const endDate = to || new Date(2026, 1, 28);
+      const days: { day: string; total: number; rawDate: string }[] = [];
+      const d = new Date(startDate);
+      while (d <= endDate) {
         const key = d.toISOString().slice(0, 10);
         const label = `${d.getDate()}/${d.getMonth() + 1}`;
-        days.push({ day: label, total: dayMap[key] || 0 });
+        days.push({ day: label, total: dayMap[key] || 0, rawDate: key });
+        d.setDate(d.getDate() + 1);
       }
       return delay(days);
     },

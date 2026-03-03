@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import {
@@ -12,15 +12,24 @@ import {
   useCarTypeDistribution,
 } from "@/hooks/useMockData";
 import { formatRupiah } from "@/lib/mockData";
-import { CreditCard, Clock, CalendarDays } from "lucide-react";
+import { CreditCard, Clock, CalendarDays, Download, CalendarIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
+import { id as localeId } from "date-fns/locale";
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
   PieChart, Pie, Cell,
   AreaChart, Area,
 } from "recharts";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
+import * as XLSX from "xlsx";
 
 const CHART_COLORS = [
   "hsl(220, 60%, 50%)",
@@ -45,11 +54,52 @@ const growthConfig: ChartConfig = {
   count: { label: "Murid Baru", color: "hsl(220, 60%, 50%)" },
 };
 
+// --- Export helpers ---
+function downloadRevenuePDF(data: { label: string; total: number }[], title: string, rangeLabel: string) {
+  const doc = new jsPDF();
+  doc.setFontSize(16);
+  doc.text(title, 14, 20);
+  doc.setFontSize(10);
+  doc.text(`Periode: ${rangeLabel}`, 14, 28);
+
+  const totalSum = data.reduce((s, d) => s + d.total, 0);
+
+  autoTable(doc, {
+    startY: 34,
+    head: [["Periode", "Pemasukan"]],
+    body: [
+      ...data.map((d) => [d.label, formatRupiah(d.total)]),
+      ["TOTAL", formatRupiah(totalSum)],
+    ],
+    styles: { fontSize: 10 },
+    headStyles: { fillColor: [59, 130, 246] },
+    foot: [],
+  });
+
+  doc.save(`pemasukan-${title.toLowerCase().replace(/\s/g, "-")}.pdf`);
+}
+
+function downloadRevenueExcel(data: { label: string; total: number }[], title: string) {
+  const totalSum = data.reduce((s, d) => s + d.total, 0);
+  const wsData = [
+    ["Periode", "Pemasukan"],
+    ...data.map((d) => [d.label, d.total]),
+    ["TOTAL", totalSum],
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(wsData);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Pemasukan");
+  XLSX.writeFile(wb, `pemasukan-${title.toLowerCase().replace(/\s/g, "-")}.xlsx`);
+}
+
 export default function Overview() {
   const [revenueView, setRevenueView] = useState<"monthly" | "daily">("monthly");
+  const [dateFrom, setDateFrom] = useState<Date | undefined>(undefined);
+  const [dateTo, setDateTo] = useState<Date | undefined>(undefined);
+
   const { data, isLoading } = useDashboardStats();
-  const { data: revenue, isLoading: revLoading } = useMonthlyRevenue();
-  const { data: dailyRevenue, isLoading: dailyRevLoading } = useDailyRevenue();
+  const { data: revenue, isLoading: revLoading } = useMonthlyRevenue(dateFrom, dateTo);
+  const { data: dailyRevenue, isLoading: dailyRevLoading } = useDailyRevenue(dateFrom, dateTo);
   const { data: byPackage, isLoading: pkgLoading } = useBookingsByPackage();
   const { data: statusDist, isLoading: statusLoading } = useBookingStatusDistribution();
   const { data: weeklyStats, isLoading: weeklyLoading } = useWeeklySessionStats();
@@ -61,6 +111,30 @@ export default function Overview() {
   const isRevChartLoading = revenueView === "monthly" ? revLoading : dailyRevLoading;
   const revChartData = revenueView === "monthly" ? revenue : dailyRevenue;
   const revDataKey = revenueView === "monthly" ? "month" : "day";
+
+  const rangeLabel = useMemo(() => {
+    const fromStr = dateFrom ? format(dateFrom, "dd MMM yyyy", { locale: localeId }) : "Awal";
+    const toStr = dateTo ? format(dateTo, "dd MMM yyyy", { locale: localeId }) : "Sekarang";
+    return `${fromStr} — ${toStr}`;
+  }, [dateFrom, dateTo]);
+
+  const exportData = useMemo(() => {
+    if (!revChartData) return [];
+    return revChartData.map((d: any) => ({
+      label: d[revDataKey] as string,
+      total: d.total as number,
+    }));
+  }, [revChartData, revDataKey]);
+
+  const handleDownloadPDF = () => {
+    const title = revenueView === "monthly" ? "Pemasukan Bulanan" : "Pemasukan Harian";
+    downloadRevenuePDF(exportData, title, rangeLabel);
+  };
+
+  const handleDownloadExcel = () => {
+    const title = revenueView === "monthly" ? "Pemasukan Bulanan" : "Pemasukan Harian";
+    downloadRevenueExcel(exportData, title);
+  };
 
   return (
     <div className="space-y-6">
@@ -108,7 +182,7 @@ export default function Overview() {
         </Card>
       </div>
 
-      {/* Today's Schedule - moved above charts */}
+      {/* Today's Schedule */}
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">Jadwal Hari Ini</CardTitle>
@@ -140,33 +214,102 @@ export default function Overview() {
         </CardContent>
       </Card>
 
-      {/* Row 1: Revenue Bar Chart + Package Pie Chart */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+      {/* Revenue Chart with filters */}
+      <Card>
+        <CardHeader className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <CardTitle className="text-lg">Pemasukan</CardTitle>
-            <Tabs value={revenueView} onValueChange={(v) => setRevenueView(v as "monthly" | "daily")}>
-              <TabsList className="h-8">
-                <TabsTrigger value="monthly" className="text-xs px-3 h-7">Bulanan</TabsTrigger>
-                <TabsTrigger value="daily" className="text-xs px-3 h-7">Harian</TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </CardHeader>
-          <CardContent>
-            {isRevChartLoading ? renderSkeleton() : (
-              <ChartContainer config={revenueConfig} className="aspect-[4/3] w-full">
-                <BarChart data={revChartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                  <XAxis dataKey={revDataKey} className="text-xs" tick={{ fontSize: revenueView === "daily" ? 10 : 12 }} angle={revenueView === "daily" ? -45 : 0} textAnchor={revenueView === "daily" ? "end" : "middle"} height={revenueView === "daily" ? 50 : 30} />
-                  <YAxis tickFormatter={(v) => `${(v / 1000000).toFixed(1)}jt`} className="text-xs" />
-                  <ChartTooltip content={<ChartTooltipContent formatter={(value) => formatRupiah(value as number)} />} />
-                  <Bar dataKey="total" fill="var(--color-total)" radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ChartContainer>
-            )}
-          </CardContent>
-        </Card>
+            <div className="flex items-center gap-2">
+              <Tabs value={revenueView} onValueChange={(v) => setRevenueView(v as "monthly" | "daily")}>
+                <TabsList className="h-8">
+                  <TabsTrigger value="monthly" className="text-xs px-3 h-7">Bulanan</TabsTrigger>
+                  <TabsTrigger value="daily" className="text-xs px-3 h-7">Harian</TabsTrigger>
+                </TabsList>
+              </Tabs>
 
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" size="sm" className="h-8 gap-1.5">
+                    <Download className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Export</span>
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={handleDownloadPDF}>
+                    Download PDF
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleDownloadExcel}>
+                    Download Excel
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+
+          {/* Date range filter */}
+          <div className="flex flex-wrap items-center gap-2">
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className={cn("h-8 gap-1.5 text-xs", !dateFrom && "text-muted-foreground")}>
+                  <CalendarIcon className="h-3.5 w-3.5" />
+                  {dateFrom ? format(dateFrom, "dd MMM yyyy", { locale: localeId }) : "Dari tanggal"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={dateFrom}
+                  onSelect={setDateFrom}
+                  initialFocus
+                  className="p-3 pointer-events-auto"
+                />
+              </PopoverContent>
+            </Popover>
+
+            <span className="text-xs text-muted-foreground">—</span>
+
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" className={cn("h-8 gap-1.5 text-xs", !dateTo && "text-muted-foreground")}>
+                  <CalendarIcon className="h-3.5 w-3.5" />
+                  {dateTo ? format(dateTo, "dd MMM yyyy", { locale: localeId }) : "Sampai tanggal"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={dateTo}
+                  onSelect={setDateTo}
+                  initialFocus
+                  className="p-3 pointer-events-auto"
+                />
+              </PopoverContent>
+            </Popover>
+
+            {(dateFrom || dateTo) && (
+              <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => { setDateFrom(undefined); setDateTo(undefined); }}>
+                Reset
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent>
+          {isRevChartLoading ? renderSkeleton() : (
+            <ChartContainer config={revenueConfig} className="aspect-[2/1] w-full">
+              <BarChart data={revChartData} margin={{ top: 5, right: 10, left: 10, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                <XAxis dataKey={revDataKey} className="text-xs" tick={{ fontSize: revenueView === "daily" ? 10 : 12 }} angle={revenueView === "daily" ? -45 : 0} textAnchor={revenueView === "daily" ? "end" : "middle"} height={revenueView === "daily" ? 50 : 30} />
+                <YAxis tickFormatter={(v) => `${(v / 1000000).toFixed(1)}jt`} className="text-xs" />
+                <ChartTooltip content={<ChartTooltipContent formatter={(value) => formatRupiah(value as number)} />} />
+                <Bar dataKey="total" fill="var(--color-total)" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ChartContainer>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Row 2: Package Pie + Status Donut */}
+      <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">Distribusi Paket</CardTitle>
@@ -186,10 +329,7 @@ export default function Overview() {
             )}
           </CardContent>
         </Card>
-      </div>
 
-      {/* Row 2: Status Donut + Weekly Sessions Bar */}
-      <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">Status Booking</CardTitle>
@@ -209,7 +349,10 @@ export default function Overview() {
             )}
           </CardContent>
         </Card>
+      </div>
 
+      {/* Row 3: Weekly Sessions + Student Growth */}
+      <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">Sesi per Minggu</CardTitle>
@@ -230,10 +373,7 @@ export default function Overview() {
             )}
           </CardContent>
         </Card>
-      </div>
 
-      {/* Row 3: Student Growth + Car Type */}
-      <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">Pertumbuhan Murid Baru</CardTitle>
@@ -252,7 +392,10 @@ export default function Overview() {
             )}
           </CardContent>
         </Card>
+      </div>
 
+      {/* Row 4: Car Type */}
+      <div className="grid gap-4 md:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="text-lg">Tipe Mobil</CardTitle>
