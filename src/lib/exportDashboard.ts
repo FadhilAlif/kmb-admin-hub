@@ -1,12 +1,34 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import { formatRupiah } from "@/lib/mockData";
 
-interface RevenueRow { label: string; total: number }
-interface DistRow { name: string; value: number }
-interface SessionRow { week: string; completed: number; scheduled: number; canceled: number }
-interface GrowthRow { month: string; count: number }
+// jspdf-autotable attaches lastAutoTable to the jsPDF instance at runtime.
+// We extend the type here so we don't need `as any` anywhere.
+interface JsPDFWithAutoTable extends jsPDF {
+  lastAutoTable: {
+    finalY: number;
+  };
+}
+
+interface RevenueRow {
+  label: string;
+  total: number;
+}
+interface DistRow {
+  name: string;
+  value: number;
+}
+interface SessionRow {
+  week: string;
+  completed: number;
+  scheduled: number;
+  canceled: number;
+}
+interface GrowthRow {
+  month: string;
+  count: number;
+}
 
 interface DashboardExportData {
   rangeLabel: string;
@@ -107,7 +129,11 @@ function addPageFooters(doc: jsPDF, today: string) {
 
 export function downloadDashboardPDF(data: DashboardExportData) {
   const doc = new jsPDF();
-  const today = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
+  const today = new Date().toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
   addHeader(doc, `Dicetak: ${today}   |   Periode: ${data.rangeLabel}`);
 
@@ -153,7 +179,7 @@ export function downloadDashboardPDF(data: DashboardExportData) {
     alternateRowStyles: tableAlternateRow,
     margin: { left: 14, right: 14 },
   });
-  y = (doc as any).lastAutoTable.finalY + 10;
+  y = (doc as JsPDFWithAutoTable).lastAutoTable.finalY + 10;
 
   // 2. Distribusi Paket
   y = checkPageBreak(doc, y, 50);
@@ -162,7 +188,11 @@ export function downloadDashboardPDF(data: DashboardExportData) {
   autoTable(doc, {
     startY: y,
     head: [["Paket", "Jumlah Booking", "Persentase"]],
-    body: data.byPackage.map((r) => [r.name, String(r.value), `${((r.value / pkgTotal) * 100).toFixed(1)}%`]),
+    body: data.byPackage.map((r) => [
+      r.name,
+      String(r.value),
+      `${((r.value / pkgTotal) * 100).toFixed(1)}%`,
+    ]),
     foot: [["TOTAL", String(pkgTotal), "100%"]],
     headStyles: tableHeadStyle,
     bodyStyles: tableBodyStyle,
@@ -170,7 +200,7 @@ export function downloadDashboardPDF(data: DashboardExportData) {
     alternateRowStyles: tableAlternateRow,
     margin: { left: 14, right: 14 },
   });
-  y = (doc as any).lastAutoTable.finalY + 10;
+  y = (doc as JsPDFWithAutoTable).lastAutoTable.finalY + 10;
 
   // 3. Status Booking
   y = checkPageBreak(doc, y, 50);
@@ -179,7 +209,11 @@ export function downloadDashboardPDF(data: DashboardExportData) {
   autoTable(doc, {
     startY: y,
     head: [["Status", "Jumlah", "Persentase"]],
-    body: data.statusDist.map((r) => [r.name, String(r.value), `${((r.value / statusTotal) * 100).toFixed(1)}%`]),
+    body: data.statusDist.map((r) => [
+      r.name,
+      String(r.value),
+      `${((r.value / statusTotal) * 100).toFixed(1)}%`,
+    ]),
     foot: [["TOTAL", String(statusTotal), "100%"]],
     headStyles: tableHeadStyle,
     bodyStyles: tableBodyStyle,
@@ -187,7 +221,7 @@ export function downloadDashboardPDF(data: DashboardExportData) {
     alternateRowStyles: tableAlternateRow,
     margin: { left: 14, right: 14 },
   });
-  y = (doc as any).lastAutoTable.finalY + 10;
+  y = (doc as JsPDFWithAutoTable).lastAutoTable.finalY + 10;
 
   // 4. Sesi per Minggu
   y = checkPageBreak(doc, y, 50);
@@ -195,13 +229,19 @@ export function downloadDashboardPDF(data: DashboardExportData) {
   autoTable(doc, {
     startY: y,
     head: [["Minggu", "Selesai", "Terjadwal", "Dibatalkan", "Total"]],
-    body: data.weeklyStats.map((r) => [r.week, String(r.completed), String(r.scheduled), String(r.canceled), String(r.completed + r.scheduled + r.canceled)]),
+    body: data.weeklyStats.map((r) => [
+      r.week,
+      String(r.completed),
+      String(r.scheduled),
+      String(r.canceled),
+      String(r.completed + r.scheduled + r.canceled),
+    ]),
     headStyles: tableHeadStyle,
     bodyStyles: tableBodyStyle,
     alternateRowStyles: tableAlternateRow,
     margin: { left: 14, right: 14 },
   });
-  y = (doc as any).lastAutoTable.finalY + 10;
+  y = (doc as JsPDFWithAutoTable).lastAutoTable.finalY + 10;
 
   // 5. Pertumbuhan Murid Baru
   y = checkPageBreak(doc, y, 50);
@@ -217,7 +257,7 @@ export function downloadDashboardPDF(data: DashboardExportData) {
     alternateRowStyles: tableAlternateRow,
     margin: { left: 14, right: 14 },
   });
-  y = (doc as any).lastAutoTable.finalY + 10;
+  y = (doc as JsPDFWithAutoTable).lastAutoTable.finalY + 10;
 
   // 6. Tipe Mobil
   y = checkPageBreak(doc, y, 50);
@@ -226,7 +266,11 @@ export function downloadDashboardPDF(data: DashboardExportData) {
   autoTable(doc, {
     startY: y,
     head: [["Tipe", "Jumlah", "Persentase"]],
-    body: data.carType.map((r) => [r.name, String(r.value), `${((r.value / carTotal) * 100).toFixed(1)}%`]),
+    body: data.carType.map((r) => [
+      r.name,
+      String(r.value),
+      `${((r.value / carTotal) * 100).toFixed(1)}%`,
+    ]),
     foot: [["TOTAL", String(carTotal), "100%"]],
     headStyles: tableHeadStyle,
     bodyStyles: tableBodyStyle,
@@ -236,83 +280,141 @@ export function downloadDashboardPDF(data: DashboardExportData) {
   });
 
   addPageFooters(doc, today);
-  doc.save(`laporan-dashboard-kmb-${new Date().toISOString().slice(0, 10)}.pdf`);
+  doc.save(
+    `laporan-dashboard-kmb-${new Date().toISOString().slice(0, 10)}.pdf`,
+  );
 }
 
-export function downloadDashboardExcel(data: DashboardExportData) {
-  const wb = XLSX.utils.book_new();
+export async function downloadDashboardExcel(data: DashboardExportData) {
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "KMB Admin";
+  wb.created = new Date();
+
+  const addSheet = (
+    name: string,
+    rows: (string | number)[][],
+    colWidths: number[],
+  ) => {
+    const ws = wb.addWorksheet(name);
+    rows.forEach((row) => ws.addRow(row));
+    colWidths.forEach((width, i) => {
+      ws.getColumn(i + 1).width = width;
+    });
+    return ws;
+  };
 
   // Sheet 1: Ringkasan
-  const summaryData = [
-    ["Laporan Dashboard KMB Admin"],
-    [`Periode: ${data.rangeLabel}`],
-    [`Dicetak: ${new Date().toLocaleDateString("id-ID")}`],
-    [],
-    ["Metrik", "Nilai"],
-    ["Total Pemasukan", data.totalIncome],
-    ["Menunggu Verifikasi", data.pendingCount],
-    ["Sesi Hari Ini", data.todaySessionsCount],
-  ];
-  const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
-  wsSummary["!cols"] = [{ wch: 25 }, { wch: 20 }];
-  XLSX.utils.book_append_sheet(wb, wsSummary, "Ringkasan");
+  addSheet(
+    "Ringkasan",
+    [
+      ["Laporan Dashboard KMB Admin"],
+      [`Periode: ${data.rangeLabel}`],
+      [`Dicetak: ${new Date().toLocaleDateString("id-ID")}`],
+      [],
+      ["Metrik", "Nilai"],
+      ["Total Pemasukan", data.totalIncome],
+      ["Menunggu Verifikasi", data.pendingCount],
+      ["Sesi Hari Ini", data.todaySessionsCount],
+    ],
+    [25, 20],
+  );
 
   // Sheet 2: Pemasukan
   const revTotal = data.revenue.reduce((s, r) => s + r.total, 0);
-  const wsRev = XLSX.utils.aoa_to_sheet([
-    ["Periode", "Pemasukan"],
-    ...data.revenue.map((r) => [r.label, r.total]),
-    ["TOTAL", revTotal],
-  ]);
-  wsRev["!cols"] = [{ wch: 15 }, { wch: 20 }];
-  XLSX.utils.book_append_sheet(wb, wsRev, "Pemasukan");
+  addSheet(
+    "Pemasukan",
+    [
+      ["Periode", "Pemasukan"],
+      ...data.revenue.map((r) => [r.label, r.total]),
+      ["TOTAL", revTotal],
+    ],
+    [15, 20],
+  );
 
   // Sheet 3: Distribusi Paket
   const pkgTotal = data.byPackage.reduce((s, r) => s + r.value, 0);
-  const wsPkg = XLSX.utils.aoa_to_sheet([
-    ["Paket", "Jumlah", "Persentase"],
-    ...data.byPackage.map((r) => [r.name, r.value, `${((r.value / pkgTotal) * 100).toFixed(1)}%`]),
-    ["TOTAL", pkgTotal, "100%"],
-  ]);
-  wsPkg["!cols"] = [{ wch: 25 }, { wch: 10 }, { wch: 12 }];
-  XLSX.utils.book_append_sheet(wb, wsPkg, "Distribusi Paket");
+  addSheet(
+    "Distribusi Paket",
+    [
+      ["Paket", "Jumlah", "Persentase"],
+      ...data.byPackage.map((r) => [
+        r.name,
+        r.value,
+        `${((r.value / pkgTotal) * 100).toFixed(1)}%`,
+      ]),
+      ["TOTAL", pkgTotal, "100%"],
+    ],
+    [25, 10, 12],
+  );
 
   // Sheet 4: Status Booking
   const statusTotal = data.statusDist.reduce((s, r) => s + r.value, 0);
-  const wsStatus = XLSX.utils.aoa_to_sheet([
-    ["Status", "Jumlah", "Persentase"],
-    ...data.statusDist.map((r) => [r.name, r.value, `${((r.value / statusTotal) * 100).toFixed(1)}%`]),
-    ["TOTAL", statusTotal, "100%"],
-  ]);
-  wsStatus["!cols"] = [{ wch: 20 }, { wch: 10 }, { wch: 12 }];
-  XLSX.utils.book_append_sheet(wb, wsStatus, "Status Booking");
+  addSheet(
+    "Status Booking",
+    [
+      ["Status", "Jumlah", "Persentase"],
+      ...data.statusDist.map((r) => [
+        r.name,
+        r.value,
+        `${((r.value / statusTotal) * 100).toFixed(1)}%`,
+      ]),
+      ["TOTAL", statusTotal, "100%"],
+    ],
+    [20, 10, 12],
+  );
 
   // Sheet 5: Sesi Mingguan
-  const wsSess = XLSX.utils.aoa_to_sheet([
-    ["Minggu", "Selesai", "Terjadwal", "Dibatalkan", "Total"],
-    ...data.weeklyStats.map((r) => [r.week, r.completed, r.scheduled, r.canceled, r.completed + r.scheduled + r.canceled]),
-  ]);
-  wsSess["!cols"] = [{ wch: 12 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 }];
-  XLSX.utils.book_append_sheet(wb, wsSess, "Sesi Mingguan");
+  addSheet(
+    "Sesi Mingguan",
+    [
+      ["Minggu", "Selesai", "Terjadwal", "Dibatalkan", "Total"],
+      ...data.weeklyStats.map((r) => [
+        r.week,
+        r.completed,
+        r.scheduled,
+        r.canceled,
+        r.completed + r.scheduled + r.canceled,
+      ]),
+    ],
+    [12, 10, 10, 10, 10],
+  );
 
   // Sheet 6: Pertumbuhan Murid
-  const wsGrowth = XLSX.utils.aoa_to_sheet([
-    ["Bulan", "Murid Baru"],
-    ...data.growth.map((r) => [r.month, r.count]),
-    ["TOTAL", data.growth.reduce((s, r) => s + r.count, 0)],
-  ]);
-  wsGrowth["!cols"] = [{ wch: 12 }, { wch: 12 }];
-  XLSX.utils.book_append_sheet(wb, wsGrowth, "Pertumbuhan Murid");
+  addSheet(
+    "Pertumbuhan Murid",
+    [
+      ["Bulan", "Murid Baru"],
+      ...data.growth.map((r) => [r.month, r.count]),
+      ["TOTAL", data.growth.reduce((s, r) => s + r.count, 0)],
+    ],
+    [12, 12],
+  );
 
   // Sheet 7: Tipe Mobil
   const carTotal = data.carType.reduce((s, r) => s + r.value, 0);
-  const wsCar = XLSX.utils.aoa_to_sheet([
-    ["Tipe", "Jumlah", "Persentase"],
-    ...data.carType.map((r) => [r.name, r.value, `${((r.value / carTotal) * 100).toFixed(1)}%`]),
-    ["TOTAL", carTotal, "100%"],
-  ]);
-  wsCar["!cols"] = [{ wch: 20 }, { wch: 10 }, { wch: 12 }];
-  XLSX.utils.book_append_sheet(wb, wsCar, "Tipe Mobil");
+  addSheet(
+    "Tipe Mobil",
+    [
+      ["Tipe", "Jumlah", "Persentase"],
+      ...data.carType.map((r) => [
+        r.name,
+        r.value,
+        `${((r.value / carTotal) * 100).toFixed(1)}%`,
+      ]),
+      ["TOTAL", carTotal, "100%"],
+    ],
+    [20, 10, 12],
+  );
 
-  XLSX.writeFile(wb, `laporan-dashboard-kmb-${new Date().toISOString().slice(0, 10)}.xlsx`);
+  // Generate file dan trigger download via Blob
+  const buffer = await wb.xlsx.writeBuffer();
+  const blob = new Blob([buffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `laporan-dashboard-kmb-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  a.click();
+  URL.revokeObjectURL(url);
 }
