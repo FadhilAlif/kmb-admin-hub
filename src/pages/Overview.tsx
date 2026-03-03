@@ -12,7 +12,7 @@ import {
   useCarTypeDistribution,
 } from "@/hooks/useMockData";
 import { formatRupiah } from "@/lib/mockData";
-import { CreditCard, Clock, CalendarDays, Download, CalendarIcon } from "lucide-react";
+import { CreditCard, Clock, CalendarDays, Download, CalendarIcon, FileText, FileSpreadsheet } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
@@ -27,9 +27,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import jsPDF from "jspdf";
-import autoTable from "jspdf-autotable";
-import * as XLSX from "xlsx";
+import { downloadDashboardPDF, downloadDashboardExcel } from "@/lib/exportDashboard";
 
 const CHART_COLORS = [
   "hsl(220, 60%, 50%)",
@@ -53,44 +51,6 @@ const sessionConfig: ChartConfig = {
 const growthConfig: ChartConfig = {
   count: { label: "Murid Baru", color: "hsl(220, 60%, 50%)" },
 };
-
-// --- Export helpers ---
-function downloadRevenuePDF(data: { label: string; total: number }[], title: string, rangeLabel: string) {
-  const doc = new jsPDF();
-  doc.setFontSize(16);
-  doc.text(title, 14, 20);
-  doc.setFontSize(10);
-  doc.text(`Periode: ${rangeLabel}`, 14, 28);
-
-  const totalSum = data.reduce((s, d) => s + d.total, 0);
-
-  autoTable(doc, {
-    startY: 34,
-    head: [["Periode", "Pemasukan"]],
-    body: [
-      ...data.map((d) => [d.label, formatRupiah(d.total)]),
-      ["TOTAL", formatRupiah(totalSum)],
-    ],
-    styles: { fontSize: 10 },
-    headStyles: { fillColor: [59, 130, 246] },
-    foot: [],
-  });
-
-  doc.save(`pemasukan-${title.toLowerCase().replace(/\s/g, "-")}.pdf`);
-}
-
-function downloadRevenueExcel(data: { label: string; total: number }[], title: string) {
-  const totalSum = data.reduce((s, d) => s + d.total, 0);
-  const wsData = [
-    ["Periode", "Pemasukan"],
-    ...data.map((d) => [d.label, d.total]),
-    ["TOTAL", totalSum],
-  ];
-  const ws = XLSX.utils.aoa_to_sheet(wsData);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "Pemasukan");
-  XLSX.writeFile(wb, `pemasukan-${title.toLowerCase().replace(/\s/g, "-")}.xlsx`);
-}
 
 export default function Overview() {
   const [revenueView, setRevenueView] = useState<"monthly" | "daily">("monthly");
@@ -118,27 +78,48 @@ export default function Overview() {
     return `${fromStr} — ${toStr}`;
   }, [dateFrom, dateTo]);
 
-  const exportData = useMemo(() => {
-    if (!revChartData) return [];
-    return revChartData.map((d: any) => ({
+  const exportPayload = useMemo(() => {
+    const revenueExport = (revChartData || []).map((d: any) => ({
       label: d[revDataKey] as string,
       total: d.total as number,
     }));
-  }, [revChartData, revDataKey]);
-
-  const handleDownloadPDF = () => {
-    const title = revenueView === "monthly" ? "Pemasukan Bulanan" : "Pemasukan Harian";
-    downloadRevenuePDF(exportData, title, rangeLabel);
-  };
-
-  const handleDownloadExcel = () => {
-    const title = revenueView === "monthly" ? "Pemasukan Bulanan" : "Pemasukan Harian";
-    downloadRevenueExcel(exportData, title);
-  };
+    return {
+      rangeLabel,
+      revenue: revenueExport,
+      byPackage: byPackage || [],
+      statusDist: statusDist || [],
+      weeklyStats: weeklyStats || [],
+      growth: growth || [],
+      carType: carType || [],
+      totalIncome: data?.totalIncome ?? 0,
+      pendingCount: data?.pendingCount ?? 0,
+      todaySessionsCount: data?.todaySessionsCount ?? 0,
+    };
+  }, [revChartData, revDataKey, rangeLabel, byPackage, statusDist, weeklyStats, growth, carType, data]);
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-foreground">Overview</h2>
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-bold text-foreground">Overview</h2>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="gap-1.5">
+              <Download className="h-4 w-4" />
+              Export Laporan
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={() => downloadDashboardPDF(exportPayload)} className="gap-2">
+              <FileText className="h-4 w-4" />
+              Download PDF
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => downloadDashboardExcel(exportPayload)} className="gap-2">
+              <FileSpreadsheet className="h-4 w-4" />
+              Download Excel
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
 
       {/* Metric Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -219,31 +200,12 @@ export default function Overview() {
         <CardHeader className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <CardTitle className="text-lg">Pemasukan</CardTitle>
-            <div className="flex items-center gap-2">
-              <Tabs value={revenueView} onValueChange={(v) => setRevenueView(v as "monthly" | "daily")}>
-                <TabsList className="h-8">
-                  <TabsTrigger value="monthly" className="text-xs px-3 h-7">Bulanan</TabsTrigger>
-                  <TabsTrigger value="daily" className="text-xs px-3 h-7">Harian</TabsTrigger>
-                </TabsList>
-              </Tabs>
-
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-8 gap-1.5">
-                    <Download className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Export</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onClick={handleDownloadPDF}>
-                    Download PDF
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={handleDownloadExcel}>
-                    Download Excel
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
+            <Tabs value={revenueView} onValueChange={(v) => setRevenueView(v as "monthly" | "daily")}>
+              <TabsList className="h-8">
+                <TabsTrigger value="monthly" className="text-xs px-3 h-7">Bulanan</TabsTrigger>
+                <TabsTrigger value="daily" className="text-xs px-3 h-7">Harian</TabsTrigger>
+              </TabsList>
+            </Tabs>
           </div>
 
           {/* Date range filter */}
