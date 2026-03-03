@@ -6,12 +6,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Search } from "lucide-react";
 import { format } from "date-fns";
 import { toast } from "sonner";
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function Pembayaran() {
   const { data: bookings, isLoading } = useBookingsWithDetails();
@@ -20,14 +23,21 @@ export default function Pembayaran() {
   const [rejectionReason, setRejectionReason] = useState("");
   const [showRejectInput, setShowRejectInput] = useState(false);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
 
   const selected = bookings?.find((b) => b.id === selectedBookingId);
 
   const filterBySearch = (list: typeof bookings) =>
-    list?.filter((b) =>
-      b.student?.name.toLowerCase().includes(search.toLowerCase()) ||
-      b.package?.name.toLowerCase().includes(search.toLowerCase())
-    ) ?? [];
+    list?.filter((b) => {
+      const matchSearch =
+        b.student?.name.toLowerCase().includes(search.toLowerCase()) ||
+        b.package?.name.toLowerCase().includes(search.toLowerCase());
+      const matchStatus =
+        statusFilter === "all" ||
+        b.payment?.status === statusFilter ||
+        (statusFilter === "pending" && b.status === "pending_verification");
+      return matchSearch && matchStatus;
+    }) ?? [];
 
   const pending = filterBySearch(bookings?.filter((b) => b.status === "pending_verification"));
   const verified = filterBySearch(bookings?.filter((b) => b.status !== "pending_verification"));
@@ -69,7 +79,7 @@ export default function Pembayaran() {
             <TableCell>{formatRupiah(b.payment?.amount ?? 0)}</TableCell>
             <TableCell>
               <Badge variant={b.payment?.status === "verified" ? "default" : b.payment?.status === "rejected" ? "destructive" : "secondary"}>
-                {b.payment?.status === "verified" ? "Verified" : b.payment?.status === "rejected" ? "Rejected" : "Pending"}
+                {capitalize(b.payment?.status ?? "pending")}
               </Badge>
             </TableCell>
             <TableCell className="hidden sm:table-cell">{format(new Date(b.created_at), "dd/MM/yyyy")}</TableCell>
@@ -83,14 +93,27 @@ export default function Pembayaran() {
     <div className="space-y-6">
       <h2 className="text-2xl font-bold text-foreground">Pembayaran & Pendaftaran</h2>
 
-      <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          placeholder="Cari nama murid atau paket..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="pl-9"
-        />
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Cari nama murid atau paket..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="pl-9"
+          />
+        </div>
+        <Select value={statusFilter} onValueChange={setStatusFilter}>
+          <SelectTrigger className="w-[180px]">
+            <SelectValue placeholder="Filter Status" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Semua Status</SelectItem>
+            <SelectItem value="pending">Pending</SelectItem>
+            <SelectItem value="verified">Verified</SelectItem>
+            <SelectItem value="rejected">Rejected</SelectItem>
+          </SelectContent>
+        </Select>
       </div>
 
       {isLoading ? (
